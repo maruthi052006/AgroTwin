@@ -1,0 +1,14 @@
+Django==4.2.11
+djangorestframework
+psycopg2-binary
+google-generativeai
+python-dotenv
+requests
+Pillow
+django-cors-headers
+gunicorn
+whitenoise
+celery
+redis
+django-crispy-forms
+reportlab

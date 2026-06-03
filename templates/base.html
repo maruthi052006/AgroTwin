@@ -1,0 +1,184 @@
+{% load static %}
+{% load i18n %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AgroTwin AI Dashboard{% endblock %}</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- CSS -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div class="dashboard-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar role-{{ request.user.role }}">
+            <div class="sidebar-brand">
+                <svg class="leaf-icon glow-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2C8 2 4 5 4 10C4 16 12 22 12 22C12 22 20 16 20 10C20 5 16 2 12 2Z" fill="var(--accent-green)"/>
+                </svg>
+                <div class="orbitron-heading" style="margin:0; font-size: 1.2rem;">AGROTWIN AI</div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                {% if request.user.role == 'FARMER' %}
+                    <a href="{% url 'farmer_dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'farmer_dashboard' %}active{% endif %}"><span>📊</span> {{ t.my_dashboard }}</a>
+                    <a href="{% url 'yield_forecast' %}" class="nav-item {% if request.resolver_match.url_name == 'yield_forecast' %}active{% endif %}"><span>🌾</span> {{ t.yield_forecast }}</a>
+                    <a href="{% url 'irrigation' %}" class="nav-item {% if request.resolver_match.url_name == 'irrigation' %}active{% endif %}"><span>💧</span> {{ t.irrigation }}</a>
+                    <a href="{% url 'simulator' %}" class="nav-item {% if request.resolver_match.url_name == 'simulator' %}active{% endif %}"><span>🧬</span> {{ t.simulator }}</a>
+                    <a href="{% url 'climate' %}" class="nav-item {% if request.resolver_match.url_name == 'climate' %}active{% endif %}"><span>🌤️</span> {{ t.climate_analytics|default:"Climate Analytics" }}</a>
+                    <a href="{% url 'ai_assistant' %}" class="nav-item {% if request.resolver_match.url_name == 'ai_assistant' %}active{% endif %}"><span>🤖</span> {{ t.ai_assistant }}</a>
+                    <a href="{% url 'messages' %}" class="nav-item {% if request.resolver_match.url_name == 'messages' %}active{% endif %}"><span>💬</span> {{ t.messages }}</a>
+                    <a href="#" class="nav-item"><span>👤</span> {{ t.my_profile }}</a>
+                {% elif request.user.role == 'AGRI_OFFICER' %}
+                    <a href="{% url 'officer_dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'officer_dashboard' %}active{% endif %}"><span>🏢</span> {{ t.district_overview }}</a>
+                    <a href="#" class="nav-item"><span>🚜</span> {{ t.farm_monitor }}</a>
+                    <a href="#" class="nav-item"><span>📋</span> {{ t.yield_reports }}</a>
+                    <a href="#" class="nav-item"><span>🔔</span> {{ t.send_alerts }}</a>
+                    <a href="#" class="nav-item"><span>🌊</span> {{ t.irrigation_mgmt }}</a>
+                    <a href="{% url 'messages' %}" class="nav-item {% if request.resolver_match.url_name == 'messages' %}active{% endif %}"><span>💬</span> {{ t.messages }}</a>
+                    <a href="#" class="nav-item"><span>👤</span> {{ t.my_profile }}</a>
+                {% elif request.user.role == 'ADMIN' %}
+                    <a href="{% url 'admin_dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
+                        <span>🌐</span> Platform Overview
+                    </a>
+                    <a href="{% url 'user_management' %}" class="nav-item {% if request.resolver_match.url_name == 'user_management' %}active{% endif %}"><span>👥</span> User Management</a>
+                    <a href="#" class="nav-item"><span>🌾</span> Farm Management</a>
+                    <a href="{% url 'system_settings' %}" class="nav-item {% if request.resolver_match.url_name == 'system_settings' %}active{% endif %}"><span>⚙️</span> System Settings</a>
+                    <a href="#" class="nav-item"><span>📈</span> Analytics</a>
+                    <a href="#" class="nav-item"><span>📋</span> Activity Logs</a>
+                    <a href="#" class="nav-item"><span>👤</span> My Profile</a>
+                {% endif %}
+            </nav>
+            
+            <div style="padding: 20px;">
+                <form action="{% url 'logout' %}" method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-ghost" style="width: 100%; border-color: var(--danger); color: var(--danger);">
+                        ⏻ {{ t.logout|upper }}
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="dashboard-header">
+                <div class="header-left">
+                    <button class="mobile-nav-toggle" id="sidebarToggle">☰</button>
+                    <h2 class="orbitron-heading" style="margin:0; font-size: 1.5rem;">{% block page_title %}{{ t.overview }}{% endblock %}</h2>
+                    <div class="live-status">
+                        <div class="pulse-dot"></div>
+                        {{ t.system_live }}
+                    </div>
+                </div>
+                <div class="header-right">
+                    <!-- Language Switcher -->
+                    <form action="{% url 'set_language' %}" method="post" id="lang-switcher" style="margin: 0; display: flex; align-items: center;">
+                        {% csrf_token %}
+                        <input name="next" type="hidden" value="{{ request.get_full_path }}">
+                        <select name="language" onchange="this.form.submit()" class="btn-ghost" style="padding: 5px 10px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; color: var(--accent-blue); background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border);">
+                            {% get_current_language as CURRENT_LANG %}
+                            {% get_available_languages as ALL_LANGS %}
+                            {% get_language_info_list for ALL_LANGS as langs %}
+                            {% for lang in langs %}
+                                <option value="{{ lang.code }}" {% if lang.code == CURRENT_LANG %}selected{% endif %}>
+                                    {{ lang.name_local|upper }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </form>
+
+                    <button class="theme-toggle-btn" id="themeToggle" aria-label="Toggle Theme">
+                        ☀️
+                    </button>
+                    <div class="role-badge badge-{{ request.user.role }}">
+                        {{ request.user.get_role_display|upper }}
+                    </div>
+                    {% if request.user.profile_picture %}
+                        <img src="{{ request.user.profile_picture.url }}" alt="Profile" class="user-avatar">
+                    {% else %}
+                        <div class="user-avatar">
+                            {{ request.user.full_name|make_list|first|upper }}
+                        </div>
+                    {% endif %}
+                </div>
+            </header>
+
+            <div class="container-fluid animate__animated animate__fadeIn">
+                {% if messages %}
+                    <div class="messages">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-glow">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+                
+                {% block content %}
+                {% endblock %}
+            </div>
+        </main>
+    </div>
+
+    {% block extra_js %}{% endblock %}
+
+    <script>
+        // Mobile Sidebar Toggle
+        const sidebar = document.querySelector('.sidebar');
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+        if (sidebarToggle) {
+            sidebarToggle.addEventListener('click', () => {
+                sidebar.classList.toggle('active');
+                sidebarOverlay.classList.toggle('active');
+            });
+        }
+
+        if (sidebarOverlay) {
+            sidebarOverlay.addEventListener('click', () => {
+                sidebar.classList.remove('active');
+                sidebarOverlay.classList.remove('active');
+            });
+        }
+
+        document.querySelectorAll('a[href="#"]').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+            });
+        });
+
+        // Theme Toggle Logic
+        const themeToggle = document.getElementById('themeToggle');
+        const currentTheme = localStorage.getItem('theme');
+
+        if (currentTheme === 'light') {
+            document.body.classList.add('light-theme');
+            themeToggle.innerText = '🌙';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('light-theme');
+            let theme = 'dark';
+            if (document.body.classList.contains('light-theme')) {
+                theme = 'light';
+                themeToggle.innerText = '🌙';
+            } else {
+                themeToggle.innerText = '☀️';
+            }
+            localStorage.setItem('theme', theme);
+        });
+    </script>
+</body>
+</html>

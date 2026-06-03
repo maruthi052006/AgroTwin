@@ -1,0 +1,274 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Officer Dashboard - AgroTwin AI{% endblock %}
+{% block page_title %}District HQ: {{ district }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .metric-card { padding: 25px; display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden; height: 120px; box-sizing: border-box; }
+    .m-val { font-family: 'Orbitron'; font-size: 2.2rem; margin: 0; color: #fff; }
+    .m-lbl { font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; }
+    .m-icon { font-size: 2.5rem; opacity: 0.8; }
+
+    .chart-container { background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; }
+    
+    #districtMap { width: 100%; height: 350px; background: #050810; border-radius: 8px; border: 1px solid rgba(0, 212, 255, 0.3); }
+
+    .data-table-wrapper { overflow-x: auto; margin-bottom: 30px; }
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { font-family: 'Orbitron'; color: var(--accent-blue); padding: 15px; text-align: left; border-bottom: 1px solid var(--glass-border); background: rgba(0,0,0,0.5); }
+    .data-table td { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: 0.2s; }
+    .data-table tr:hover td { background: rgba(0, 212, 255, 0.1); }
+    
+    .status-badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-family: 'Orbitron'; font-weight: bold; }
+    .status-optimal { background: rgba(0, 255, 136, 0.2); color: var(--accent-green); border: 1px solid var(--accent-green); }
+    .status-warning { background: rgba(255, 187, 51, 0.2); color: #ffbb33; border: 1px solid #ffbb33; }
+    .status-critical { background: rgba(255, 68, 68, 0.2); color: #ff4444; border: 1px solid #ff4444; }
+
+    .alert-panel { background: rgba(255, 187, 51, 0.05); border: 1px solid #ffbb33; border-radius: 12px; padding: 20px; }
+    .alert-item { display:flex; align-items:center; gap: 15px; padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .alert-item:last-child { border-bottom: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Metrics -->
+<div class="metric-grid animate__animated animate__fadeInDown">
+    <div class="glass-card metric-card" style="border-top: 3px solid var(--accent-blue);">
+        <div>
+            <div class="m-lbl">{{ t.total_monitored_farms }}</div>
+            <div class="m-val">{{ farms_count }}</div>
+        </div>
+        <div class="m-icon" style="color:var(--accent-blue);">🚜</div>
+    </div>
+    <div class="glass-card metric-card" style="border-top: 3px solid var(--accent-green);">
+        <div>
+            <div class="m-lbl">{{ t.avg_district_yield }}</div>
+            <div class="m-val" style="color:var(--accent-green);">{{ avg_yield|default:"3.8" }} T/Ha</div>
+        </div>
+        <div class="m-icon" style="color:var(--accent-green);">📈</div>
+    </div>
+    <div class="glass-card metric-card" style="border-top: 3px solid #ffbb33;">
+        <div>
+            <div class="m-lbl">{{ t.active_interventions }}</div>
+            <div class="m-val" style="color:#ffbb33;">5</div>
+        </div>
+        <div class="m-icon" style="color:#ffbb33;">⚠️</div>
+    </div>
+    <div class="glass-card metric-card" style="border-top: 3px solid var(--accent-purple);">
+        <div>
+            <div class="m-lbl">{{ t.water_conserved }}</div>
+            <div class="m-val" style="color:var(--accent-purple);">12 ML</div>
+        </div>
+        <div class="m-icon" style="color:var(--accent-purple);">💧</div>
+    </div>
+</div>
+
+<div class="dashboard-row">
+    <!-- District Map -->
+    <div class="chart-container animate__animated animate__fadeInLeft">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 15px;">
+            <h3 class="orbitron-heading neon-blue" style="font-size: 1.2rem; margin:0;">🗺️ {{ t.district_geomap }}</h3>
+            <button class="btn-ghost" style="padding: 5px 15px; font-size: 0.8rem;">📥 {{ t.export_report_pdf }}</button>
+        </div>
+        <canvas id="districtMap"></canvas>
+        <div style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); display:flex; gap: 15px;">
+            <div><span style="color:var(--accent-green);">●</span> {{ t.optimal }}</div>
+            <div><span style="color:#ffbb33;">●</span> {{ t.needs_attention }}</div>
+            <div><span style="color:#ff4444;">●</span> {{ t.critical_risk }}</div>
+        </div>
+    </div>
+
+    <!-- Active Alerts Panel -->
+    <div class="alert-panel animate__animated animate__fadeInRight">
+        <h3 class="orbitron-heading" style="font-size: 1.2rem; color: #ffbb33; margin-bottom: 15px;">🔔 {{ t.live_farmer_alerts }}</h3>
+        <div>
+            {% for alert in active_alerts %}
+            <div class="alert-item">
+                <div style="font-size: 1.5rem;">🔴</div>
+                <div>
+                    <div style="font-family:'Orbitron'; font-size:0.9rem;">{{ t.farmer_name }}: {{ alert.farmer.full_name }}</div>
+                    <div style="color:var(--text-muted); font-size:0.8rem;">{{ alert.title }} - {{ alert.message|truncatechars:30 }}</div>
+                </div>
+                <a href="{% url 'messages' %}" class="btn-ghost" style="margin-left:auto; padding: 5px 10px; font-size: 0.7rem; border-color:#ffbb33; color:#ffbb33; text-decoration:none;">{{ t.message }}</a>
+            </div>
+            {% empty %}
+            <div class="alert-item">
+                <div style="font-family:'Orbitron'; font-size:0.9rem; color: var(--text-muted);">{{ t.no_active_alerts }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <a href="{% url 'messages' %}" class="futuristic-btn neon-pulse glow-on-hover mt-3" style="width:100%; padding:10px; font-size:0.9rem; text-align:center; text-decoration:none; display:block; box-sizing:border-box;">{{ t.compose_broadcast_message }}</a>
+    </div>
+</div>
+
+<div class="dashboard-row">
+    <!-- District Yield Comparison -->
+    <div class="chart-container animate__animated animate__fadeInUp" style="animation-delay: 0.3s; flex: 1;">
+        <h3 class="orbitron-heading neon-green" style="font-size: 1.2rem; margin-bottom: 15px;">📊 {{ t.yield_comparison_title }}</h3>
+        <div style="position: relative; height: 300px; width: 100%;">
+            <canvas id="yieldBarChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Farms List -->
+<div class="chart-container animate__animated animate__fadeInUp" style="animation-delay: 0.4s;">
+    <h3 class="orbitron-heading" style="font-size: 1.2rem; margin-bottom: 15px; color: #fff;">📋 {{ t.monitored_farms_roster }}</h3>
+    <div class="data-table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>{{ t.farm_id }}</th>
+                    <th>{{ t.farmer_name }}</th>
+                    <th>{{ t.main_crop }}</th>
+                    <th>{{ t.est_yield }}</th>
+                    <th>{{ t.ai_twin_status }}</th>
+                    <th>{{ t.action }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for farm in farms %}
+                <tr onclick="window.location='#'">
+                    <td style="font-family:'Orbitron';">FH-{{ farm.id }}</td>
+                    <td>{{ farm.farmer.full_name }}</td>
+                    <td>{{ farm.crop_type }} ({{ farm.growth_stage }})</td>
+                    <td>N/A</td>
+                    <td>
+                        {% if 'Critical' in farm.growth_stage %}
+                        <span class="status-badge status-critical">{{ t.critical_risk }}</span>
+                        {% else %}
+                        <span class="status-badge status-optimal">{{ t.optimal }}</span>
+                        {% endif %}
+                    </td>
+                    <td><button class="btn-ghost" style="padding: 5px 10px; font-size: 0.8rem;">{{ t.view_twin }}</button></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align:center; padding: 20px;">{{ t.no_monitored_farms }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Yield Bar Chart
+    const yCtx = document.getElementById('yieldBarChart').getContext('2d');
+    new Chart(yCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Zone North', 'Zone South', 'Zone East', 'Zone West', 'Central'],
+            datasets: [
+                {
+                    label: 'Current Prediction (T/Ha)',
+                    data: JSON.parse('{{ district_yield_data|safe|default:"[3.8, 3.2, 4.1, 2.9, 4.5]" }}'),
+                    backgroundColor: '#00ff88',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Historical Avg (T/Ha)',
+                    data: [3.5, 3.0, 3.8, 3.1, 4.2],
+                    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                    borderRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false }, ticks: { color: 'rgba(255,255,255,0.7)', font: { family: 'Rajdhani' } } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)'}, ticks: { color: 'rgba(255,255,255,0.7)', font: { family: 'Rajdhani' } } }
+            },
+            plugins: {
+                legend: { labels: { color: '#fff', font: { family: 'Rajdhani' } } }
+            }
+        }
+    });
+
+    // District Map Canvas
+    const dMap = document.getElementById('districtMap');
+    const mCtx = dMap.getContext('2d');
+    
+    function initMap() {
+        const p = dMap.parentElement;
+        dMap.width = p.clientWidth - 40;
+        dMap.height = 350;
+        
+        let t = 0;
+        const nodes = [
+            {x: 0.2, y: 0.3, status: 'optimal'},
+            {x: 0.4, y: 0.5, status: 'warning'},
+            {x: 0.7, y: 0.2, status: 'optimal'},
+            {x: 0.8, y: 0.6, status: 'critical'},
+            {x: 0.5, y: 0.8, status: 'optimal'},
+            {x: 0.3, y: 0.6, status: 'warning'},
+            {x: 0.6, y: 0.4, status: 'optimal'}
+        ];
+
+        function drawMap() {
+            mCtx.clearRect(0,0, dMap.width, dMap.height);
+            
+            // Draw grid
+            mCtx.strokeStyle = 'rgba(0, 212, 255, 0.1)';
+            mCtx.lineWidth = 1;
+            for(let i=0; i<dMap.width; i+=40) { mCtx.beginPath(); mCtx.moveTo(i,0); mCtx.lineTo(i,dMap.height); mCtx.stroke(); }
+            for(let j=0; j<dMap.height; j+=40) { mCtx.beginPath(); mCtx.moveTo(0,j); mCtx.lineTo(dMap.width,j); mCtx.stroke(); }
+            
+            // Draw connection lines
+            mCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+            mCtx.beginPath();
+            mCtx.moveTo(nodes[0].x*dMap.width, nodes[0].y*dMap.height);
+            for(let i=1; i<nodes.length; i++) {
+                mCtx.lineTo(nodes[i].x*dMap.width, nodes[i].y*dMap.height);
+            }
+            mCtx.stroke();
+
+            // Draw nodes
+            nodes.forEach(n => {
+                const nx = n.x * dMap.width;
+                const ny = n.y * dMap.height;
+                
+                let color = '#00ff88';
+                if(n.status === 'warning') color = '#ffbb33';
+                if(n.status === 'critical') color = '#ff4444';
+                
+                mCtx.fillStyle = color;
+                mCtx.beginPath();
+                mCtx.arc(nx, ny, 6, 0, Math.PI*2);
+                mCtx.fill();
+                
+                // Pulse effect
+                mCtx.strokeStyle = color;
+                mCtx.globalAlpha = Math.max(0, 1 - (t%60)/60);
+                mCtx.beginPath();
+                mCtx.arc(nx, ny, 6 + (t%60), 0, Math.PI*2);
+                mCtx.stroke();
+                mCtx.globalAlpha = 1;
+
+                // Tooltip mock text
+                mCtx.fillStyle = '#fff';
+                mCtx.font = '10px Orbitron';
+                mCtx.fillText('FH ' + Math.floor(nx), nx + 10, ny - 10);
+            });
+            
+            t++;
+            requestAnimationFrame(drawMap);
+        }
+        drawMap();
+    }
+    
+    window.addEventListener('resize', initMap);
+    requestAnimationFrame(initMap);
+
+</script>
+{% endblock %}

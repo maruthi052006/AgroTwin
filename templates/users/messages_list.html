@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Messages - AgroTwin AI{% endblock %}
+{% block page_title %}Direct Messages{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message-container { display: flex; gap: 20px; height: calc(100vh - 150px); }
+    .contacts-list { width: 350px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; overflow-y: auto; }
+    .contact-card { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; gap: 15px; cursor: pointer; transition: 0.2s; border-radius: 8px; }
+    .contact-card:hover { background: rgba(0, 212, 255, 0.1); }
+    .contact-avatar { width: 45px; height: 45px; border-radius: 50%; background: var(--glass-bg); display: flex; justify-content: center; align-items: center; font-size: 1.2rem; border: 1px solid var(--accent-blue); }
+    .contact-info { flex: 1; }
+    .contact-name { font-family: 'Orbitron'; font-size: 1rem; color: #fff; margin-bottom: 3px; }
+    .contact-role { font-size: 0.8rem; color: var(--text-muted); }
+
+    .light-theme .contacts-list { background: rgba(255,255,255,0.5); }
+    .light-theme .contact-card { border-bottom: 1px solid rgba(0,0,0,0.05); }
+    .light-theme .contact-name { color: #333; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="message-container animate__animated animate__fadeIn">
+    <div class="contacts-list">
+        <h3 class="orbitron-heading" style="font-size: 1.1rem; color: var(--accent-blue); margin-bottom: 20px; text-align: left;">Available Contacts</h3>
+        
+        {% if available_users %}
+            {% for u in available_users %}
+            <a href="{% url 'message_detail' u.id %}" style="text-decoration: none;">
+            <div class="contact-card">
+                <div class="contact-avatar">{{ u.full_name|make_list|first|upper }}</div>
+                <div class="contact-info">
+                    <div class="contact-name">{{ u.full_name }}</div>
+                    <div class="contact-role">{{ u.get_role_display }} {% if u.location %}- {{ u.location }}{% endif %}</div>
+                </div>
+                <div style="color:var(--accent-green); font-size: 1.2rem;">💬</div>
+            </div>
+            </a>
+            {% endfor %}
+        {% else %}
+            <p style="color:var(--text-muted);">No contacts available.</p>
+        {% endif %}
+
+        {% if chatted_users and chatted_users.count > 0 %}
+        <h3 class="orbitron-heading mt-4" style="font-size: 1.1rem; color: var(--accent-green); margin-bottom: 20px; text-align: left;">Recent Conversations</h3>
+            {% for u in chatted_users %}
+            <a href="{% url 'message_detail' u.id %}" style="text-decoration: none;">
+            <div class="contact-card">
+                <div class="contact-avatar" style="border-color: var(--accent-green);">{{ u.full_name|make_list|first|upper }}</div>
+                <div class="contact-info">
+                    <div class="contact-name">{{ u.full_name }}</div>
+                    <div class="contact-role">{{ u.get_role_display }}</div>
+                </div>
+            </div>
+            </a>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <!-- Empty details container -->
+    <div class="chart-container" style="flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column;">
+        <div style="font-size: 3rem; opacity:0.5; margin-bottom: 20px;">💬</div>
+        <h3 class="orbitron-heading" style="color:var(--text-muted);">Select a contact to start messaging</h3>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}System Settings - AgroTwin AI{% endblock %}
+{% block page_title %}API Integrations & Global Config{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-panel { background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; padding: 30px; margin-bottom: 30px; }
+    .panel-title { font-family: 'Orbitron'; font-size: 1.2rem; margin-bottom: 25px; color: var(--accent-blue); display:flex; align-items:center; gap: 10px; }
+    
+    .form-group { margin-bottom: 25px; max-width: 600px; }
+    .form-label { display: block; font-family: 'Rajdhani'; color: var(--text-muted); margin-bottom: 8px; font-size: 1rem; }
+    
+    .input-wrapper { position: relative; display: flex; align-items: center; }
+    .api-input { flex: 1; font-family: monospace; letter-spacing: 1px; padding-right: 40px; }
+    .toggle-visibility { position: absolute; right: 15px; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+    .toggle-visibility:hover { color: var(--accent-blue); }
+
+    .status-indicator { display: inline-flex; align-items: center; gap: 10px; padding: 10px 15px; border-radius: 8px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); font-family: 'Orbitron'; font-size: 0.9rem; margin-right: 15px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-ok { background: var(--accent-green); box-shadow: 0 0 10px var(--accent-green); animation: pulseAlert 2s infinite; }
+    .dot-err { background: #ff4444; box-shadow: 0 0 10px #ff4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Connection Status -->
+<div class="animate__animated animate__fadeInDown" style="margin-bottom: 30px;">
+    <div class="status-indicator">
+        <div class="dot dot-ok"></div>
+        DB CLUSTER (POSTGRES): SECURE & ONLINE
+    </div>
+    <div class="status-indicator">
+        <div class="dot dot-ok" style="background:var(--accent-blue); box-shadow:0 0 10px var(--accent-blue);"></div>
+        REDIS CACHE MEMORY: 72% ALLOCATED
+    </div>
+</div>
+
+<!-- AI Integration Settings -->
+<div class="settings-panel animate__animated animate__fadeInUp">
+    <div class="panel-title">
+        <span style="font-size:1.8rem;">🧠</span> GOOGLE GEMINI NEURAL ENGINE
+    </div>
+    <p style="color:var(--text-muted); margin-bottom:20px; font-size:0.9rem;">Configure Google Generative AI API limits and access keys for the core prediction and advisory modules.</p>
+    
+    <div class="form-group">
+        <label class="form-label">Active API Key</label>
+        <div class="input-wrapper">
+            <input type="password" class="futuristic-input api-input" id="geminiKey" value="AIzaSy...Xyz123">
+            <span class="toggle-visibility" onclick="togglePass('geminiKey')">👁️</span>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label class="form-label">Simulation Max Token Limit</label>
+        <input type="number" class="futuristic-input" style="width:150px;" value="2048">
+    </div>
+    
+    <button class="futuristic-btn neon-pulse glow-on-hover" style="border-color:var(--accent-purple); color:var(--accent-purple);">UPDATE CONFIGURATION</button>
+    <button class="btn-ghost" style="margin-left: 10px;">TEST CONNECTION</button>
+</div>
+
+<!-- Weather API Settings -->
+<div class="settings-panel animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
+    <div class="panel-title" style="color:#00ff88;">
+        <span style="font-size:1.8rem;">⛅</span> METEOROLOGICAL DATA SOURCE
+    </div>
+    <p style="color:var(--text-muted); margin-bottom:20px; font-size:0.9rem;">OpenWeatherMap API configuration for microclimate predictions and heatmap generation.</p>
+    
+    <div class="form-group">
+        <label class="form-label">One Call API 3.0 Key</label>
+        <div class="input-wrapper">
+            <input type="password" class="futuristic-input api-input" id="weatherKey" value="8f1abc...90210">
+            <span class="toggle-visibility" onclick="togglePass('weatherKey')">👁️</span>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label class="form-label">Polling Interval (Minutes)</label>
+        <select class="futuristic-input" style="width:150px;">
+            <option value="15">15 Min</option>
+            <option value="30" selected>30 Min</option>
+            <option value="60">60 Min</option>
+        </select>
+    </div>
+    
+    <button class="futuristic-btn neon-pulse glow-on-hover px-4">SAVE WEATHER CONFIG</button>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function togglePass(id) {
+        const el = document.getElementById(id);
+        if (el.type === "password") { el.type = "text"; } 
+        else { el.type = "password"; }
+    }
+</script>
+{% endblock %}

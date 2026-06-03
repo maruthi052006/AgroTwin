@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Monitored Farms - AgroTwin AI{% endblock %}
+{% block page_title %}District Farms Database{% endblock %}
+
+{% block extra_css %}
+<style>
+    .filter-bar { background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 8px; padding: 20px; margin-bottom: 25px; display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
+    
+    .data-table-wrapper { background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { font-family: 'Orbitron'; color: var(--accent-blue); padding: 15px 20px; text-align: left; border-bottom: 2px solid var(--glass-border); background: rgba(0, 212, 255, 0.05); }
+    .data-table td { padding: 15px 20px; border-bottom: 1px solid rgba(255,255,255,0.05); transition: 0.2s; vertical-align: middle; }
+    .data-table tr:hover td { background: rgba(0, 255, 136, 0.05); }
+
+    .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-family: 'Orbitron'; font-weight: bold; display: inline-block; text-align: center; min-width: 90px; }
+    .s-good { background: rgba(0, 255, 136, 0.2); color: var(--accent-green); border: 1px solid var(--accent-green); }
+    .s-warn { background: rgba(255, 187, 51, 0.2); color: #ffbb33; border: 1px solid #ffbb33; }
+    .s-crit { background: rgba(255, 68, 68, 0.2); color: #ff4444; border: 1px solid #ff4444; }
+    
+    .action-btn { background: transparent; border: 1px solid var(--glass-border); color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; transition: 0.2s; font-size: 0.85rem; font-family:'Orbitron'; }
+    .action-btn:hover { border-color: var(--accent-blue); color: var(--accent-blue); background: rgba(0, 212, 255, 0.1); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="filter-bar animate__animated animate__fadeInDown">
+    <div style="flex:1; min-width: 250px;">
+        <input type="text" class="futuristic-input" placeholder="Search by Farmer Name or ID...">
+    </div>
+    <div style="width: 200px;">
+        <select class="futuristic-input">
+            <option value="">All Crop Types</option>
+            <option value="wheat">Wheat</option>
+            <option value="corn">Corn</option>
+            <option value="soy">Soybean</option>
+            <option value="rice">Rice</option>
+        </select>
+    </div>
+    <div style="width: 200px;">
+        <select class="futuristic-input">
+            <option value="">All Risk Levels</option>
+            <option value="critical">Critical</option>
+            <option value="warning">Warning</option>
+            <option value="optimal">Optimal</option>
+        </select>
+    </div>
+    <button class="futuristic-btn neon-pulse glow-on-hover px-4">FILTER RECORDS</button>
+</div>
+
+<div class="data-table-wrapper animate__animated animate__fadeInUp">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>TWIN ID</th>
+                <th>FARMER NAME</th>
+                <th>CROP / SIZE</th>
+                <th>LATEST YIELD PROJ.</th>
+                <th>AI RISK STATUS</th>
+                <th>LAST SYNC</th>
+                <th>ACTIONS</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for farm in farms %}
+            <tr>
+                <td style="font-family:'Orbitron'; color:var(--text-muted);">FH-{{ farm.id }}</td>
+                <td><div style="font-weight:bold; color:#fff;">{{ farm.farmer.full_name }}</div><div style="font-size:0.8rem; color:var(--text-muted);">{{ farm.farmer.phone_number|default:"+91 N/A" }}</div></td>
+                <td>{{ farm.crop_type }}<br><span style="color:var(--text-muted); font-size:0.8rem;">{{ farm.area_hectares }} Ha</span></td>
+                <td style="font-family:'Orbitron'; color:var(--accent-green);">N/A</td>
+                <td>
+                    {% if 'Critical' in farm.growth_stage %}
+                    <span class="status-badge s-crit">CRITICAL</span>
+                    {% else %}
+                    <span class="status-badge s-good">OPTIMAL</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:0.85rem;">Just now</td>
+                <td>
+                    <button class="action-btn">OPEN TWIN</button>
+                    <button class="action-btn" style="border-color:#ffbb33; color:#ffbb33;">MESSAGE</button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" style="text-align:center; padding: 20px;">No farms monitored in your district.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends 'base_auth.html' %}
+{% load static %}
+
+{% block title %}AgroTwin AI - Login{% endblock %}
+
+{% block content %}
+<div class="glass-card login-card animate__animated animate__fadeInUp animate__delay-1s">
+    <div class="card-header">
+        <div class="logo-container">
+            <svg class="leaf-icon glow-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C8 2 4 5 4 10C4 16 12 22 12 22C12 22 20 16 20 10C20 5 16 2 12 2Z" fill="#00ff88"/>
+            </svg>
+        </div>
+        <h1 class="orbitron-heading neon-green">WELCOME BACK</h1>
+        <p class="subtitle">Enter your credentials to access your Digital Twin</p>
+    </div>
+
+    <form method="post" action="{% url 'login' %}" id="loginForm">
+        {% csrf_token %}
+        <div class="form-group">
+            <label class="rajdhani-label">Email Address</label>
+            <div class="input-container">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none"><path d="M3 8L10.89 13.26C11.56 13.7 12.44 13.7 13.11 13.26L21 8M5 19H19C20.1046 19 21 18.1046 21 17V7C21 5.89543 20.1046 5 19 5H5C3.89543 5 3 5.89543 3 7V17C3 18.1046 3.89543 19 5 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <input type="email" name="email" class="futuristic-input" required placeholder="farmer@agrotwin.com">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="rajdhani-label">Password</label>
+            <div class="input-container">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none"><path d="M12 15V17M6 10V8C6 4.68629 8.68629 2 12 2C15.3137 2 18 4.68629 18 8V10M5 10H19C20.1046 10 21 10.8954 21 12V20C21 21.1046 20.1046 22 19 22H5C3.89543 22 3 21.1046 3 20V12C3 10.8954 3.89543 10 5 10Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <input type="password" name="password" id="passwordInput" class="futuristic-input" required placeholder="••••••••">
+                <button type="button" class="password-toggle" id="togglePasswordBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 010-.696C3.254 8.016 7.218 5 12 5c4.782 0 8.746 3.016 9.938 6.652a1 1 0 010 .696C20.746 15.984 16.782 19 12 19c-4.782 0-8.746-3.016-9.938-6.652z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <label class="custom-checkbox">
+                <input type="checkbox" name="remember_me">
+                <span class="checkmark"></span>
+                Remember me
+            </label>
+            <a href="{% url 'forgot_password' %}" class="forgot-link">Forgot Password?</a>
+        </div>
+
+        <button type="submit" class="futuristic-btn neon-pulse glow-on-hover" id="loginBtn">
+            <span class="btn-text">INITIALIZE SYSTEM</span>
+            <div class="spinner loader-hidden" id="loginSpinner"></div>
+        </button>
+    </form>
+
+    <div class="card-footer">
+        <p>New to AgroTwin AI? <a href="{% url 'register' %}" class="register-link">Register Now</a></p>
+        <div class="tagline">Climate-Smart Farming Powered by AI</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('togglePasswordBtn').addEventListener('click', function() {
+        const passwordInput = document.getElementById('passwordInput');
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            this.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 19c-4.782 0-8.746-3.016-9.938-6.652a1 1 0 010-.696C3.254 8.016 7.218 5 12 5c1.67 0 3.25.41 4.67 1.15M21.94 12c-.22.65-.51 1.28-.86 1.88M9.9 4.24A9.12 9.12 0 0112 4c4.782 0 8.746 3.016 9.938 6.652a1 1 0 010 .696c-.32.96-.75 1.87-1.28 2.7M3 3l18 18"/></svg>';
+        } else {
+            passwordInput.type = 'password';
+            this.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 010-.696C3.254 8.016 7.218 5 12 5c4.782 0 8.746 3.016 9.938 6.652a1 1 0 010 .696C20.746 15.984 16.782 19 12 19c-4.782 0-8.746-3.016-9.938-6.652z"/><circle cx="12" cy="12" r="3"/></svg>';
+        }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+        document.getElementById('loginBtn').classList.add('loading');
+        document.querySelector('.btn-text').style.opacity = '0';
+        document.getElementById('loginSpinner').classList.remove('loader-hidden');
+    });
+</script>
+{% endblock %}

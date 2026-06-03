@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Chat with {{ other_user.full_name }} - AgroTwin AI{% endblock %}
+{% block page_title %}Direct Messages{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message-container { display: flex; gap: 20px; height: calc(100vh - 150px); }
+    
+    .chat-panel { flex: 1; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+    
+    .chat-header { padding: 20px; border-bottom: 1px solid var(--glass-border); display: flex; align-items: center; gap: 15px; background: rgba(0, 212, 255, 0.05); }
+    .chat-avatar { width: 45px; height: 45px; border-radius: 50%; background: var(--glass-bg); display: flex; justify-content: center; align-items: center; font-size: 1.2rem; border: 1px solid var(--accent-blue); }
+    
+    .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+    
+    .msg-bubble { max-width: 70%; padding: 12px 18px; border-radius: 20px; font-size: 0.95rem; line-height: 1.4; position: relative; }
+    .msg-received { background: rgba(255,255,255,0.1); border-bottom-left-radius: 5px; align-self: flex-start; color: #fff; }
+    .msg-sent { background: rgba(0, 212, 255, 0.2); border: 1px solid var(--accent-blue); border-bottom-right-radius: 5px; align-self: flex-end; color: #fff; }
+    
+    .msg-time { font-size: 0.7rem; color: var(--text-muted); margin-top: 5px; display: block; text-align: right; }
+    
+    .chat-input-area { padding: 20px; border-top: 1px solid var(--glass-border); background: rgba(0,0,0,0.5); display: flex; gap: 15px; }
+    
+    .light-theme .chat-panel { background: rgba(255,255,255,0.5); }
+    .light-theme .chat-header { background: rgba(255,255,255,0.8); }
+    .light-theme .chat-input-area { background: rgba(255,255,255,0.8); }
+    .light-theme .msg-received { background: rgba(0,0,0,0.05); color: #333; }
+    .light-theme .msg-sent { background: rgba(0, 212, 255, 0.1); color: #333; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="message-container animate__animated animate__fadeIn">
+    
+    <!-- Back to list button on mobile could go here, for desktop we just show a back button -->
+    <div style="width: 60px;">
+        <a href="{% url 'messages' %}" class="btn-ghost" style="display:flex; justify-content:center; align-items:center; width:45px; height:45px; padding:0; border-radius:50%; text-decoration:none;">
+            ←
+        </a>
+    </div>
+
+    <div class="chat-panel">
+        <div class="chat-header">
+            <div class="chat-avatar">{{ other_user.full_name|make_list|first|upper }}</div>
+            <div>
+                <div class="orbitron-heading" style="margin:0; font-size:1.1rem; text-align:left;">{{ other_user.full_name }}</div>
+                <div style="font-size:0.8rem; color:var(--text-muted);">{{ other_user.get_role_display }}</div>
+            </div>
+        </div>
+        
+        <div class="chat-messages" id="chatBox">
+            {% for msg in chat_messages %}
+                {% if msg.sender == request.user %}
+                    <div class="msg-bubble msg-sent">
+                        {% if msg.image %}<div style="margin-bottom:8px;"><img src="{{ msg.image.url }}" style="max-width:100%; border-radius:10px;"></div>{% endif %}
+                        {% if msg.voice_note %}<div style="margin-bottom:8px;"><audio controls style="max-width:200px;"><source src="{{ msg.voice_note.url }}" type="audio/webm"></audio></div>{% endif %}
+                        {% if msg.document %}<div style="margin-bottom:8px;"><a href="{{ msg.document.url }}" target="_blank" style="color: #fff; text-decoration: underline;">📄 View Attached Document</a></div>{% endif %}
+                        {% if msg.content %}{{ msg.content }}{% endif %}
+                        <span class="msg-time">{{ msg.timestamp|date:"M d, H:i" }}</span>
+                    </div>
+                {% else %}
+                    <div class="msg-bubble msg-received">
+                        {% if msg.image %}<div style="margin-bottom:8px;"><img src="{{ msg.image.url }}" style="max-width:100%; border-radius:10px;"></div>{% endif %}
+                        {% if msg.voice_note %}<div style="margin-bottom:8px;"><audio controls style="max-width:200px;"><source src="{{ msg.voice_note.url }}" type="audio/webm"></audio></div>{% endif %}
+                        {% if msg.document %}<div style="margin-bottom:8px;"><a href="{{ msg.document.url }}" target="_blank" style="color: var(--accent-blue); text-decoration: underline;">📄 View Attached Document</a></div>{% endif %}
+                        {% if msg.content %}{{ msg.content }}{% endif %}
+                        <span class="msg-time">{{ msg.timestamp|date:"M d, H:i" }}</span>
+                    </div>
+                {% endif %}
+            {% empty %}
+                <div style="text-align: center; color: var(--text-muted); margin-top: 50px;">
+                    Start the conversation!
+                </div>
+            {% endfor %}
+        </div>
+        
+        <form class="chat-input-area" method="post" id="chatForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="file" name="image" id="imageUpload" accept="image/*" style="display:none;" onchange="previewImage(this)">
+            <input type="file" name="document" id="docUpload" accept=".pdf,.doc,.docx,.txt" style="display:none;" onchange="previewDoc(this)">
+            
+            <label for="imageUpload" class="btn-ghost" style="padding: 10px; width:45px; display: inline-flex; justify-content: center; align-items: center; cursor: pointer; margin: 0; margin-right: 5px; box-sizing: border-box;" id="imgBtn" title="Attach Image">📷</label>
+            <label for="docUpload" class="btn-ghost" style="padding: 10px; width:45px; display: inline-flex; justify-content: center; align-items: center; cursor: pointer; margin: 0; margin-right: 5px; box-sizing: border-box;" id="docBtn" title="Attach Document">📄</label>
+            <button type="button" class="btn-ghost" style="padding: 10px; width:45px;" id="recordBtn" title="Click to Record Voice">🎤</button>
+            
+            <input type="text" name="content" class="futuristic-input input-blue" placeholder="Type your message here..." autocomplete="off" style="flex:1;">
+            <button type="submit" class="futuristic-btn btn-blue glow-on-hover" style="width:100px; padding: 10px;" id="sendBtn">SEND 🚀</button>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Auto scroll disabled as per user request
+    // const chatBox = document.getElementById('chatBox');
+    // chatBox.scrollTop = chatBox.scrollHeight;
+
+    let mediaRecorder;
+    let audioChunks = [];
+    const recordBtn = document.getElementById('recordBtn');
+    
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+            mediaRecorder = new MediaRecorder(stream);
+            
+            mediaRecorder.ondataavailable = e => {
+                audioChunks.push(e.data);
+            };
+            
+            mediaRecorder.onstop = () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                audioChunks = [];
+                const form = document.getElementById('chatForm');
+                const formData = new FormData(form);
+                formData.append('voice_note', audioBlob, 'voicenote.webm');
+                
+                fetch(window.location.href, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                    }
+                }).then(() => {
+                    window.location.reload();
+                }).catch(err => {
+                    console.error("Error uploading audio:", err);
+                    alert("Failed to send voice message");
+                    window.location.reload();
+                });
+            };
+        }).catch(err => {
+            console.error("Mic access denied:", err);
+        });
+    }
+
+    let isRecording = false;
+    recordBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!mediaRecorder) {
+            alert("Microphone access is not available. Please ensure you are using HTTPS or localhost, and that you have granted microphone permissions.");
+            return;
+        }
+        
+        if (!isRecording) {
+            mediaRecorder.start();
+            isRecording = true;
+            recordBtn.style.color = "var(--danger)";
+            recordBtn.innerText = "⏹️";
+        } else {
+            mediaRecorder.stop();
+            isRecording = false;
+            recordBtn.style.color = "";
+            recordBtn.innerText = "⏳";
+            recordBtn.disabled = true;
+            document.getElementById('sendBtn').disabled = true;
+        }
+    });
+
+    function previewImage(input) {
+        if (input.files && input.files[0]) {
+            // Auto-submit the form as soon as an image is selected
+            const btn = document.getElementById('imgBtn');
+            btn.style.color = 'var(--accent-green)';
+            btn.innerText = '⏳';
+            document.getElementById('chatForm').submit();
+        }
+    }
+
+    function previewDoc(input) {
+        if (input.files && input.files[0]) {
+            // Auto-submit the form as soon as a document is selected
+            const btn = document.getElementById('docBtn');
+            btn.style.color = 'var(--accent-green)';
+            btn.innerText = '⏳';
+            document.getElementById('chatForm').submit();
+        }
+    }
+</script>
+{% endblock %}

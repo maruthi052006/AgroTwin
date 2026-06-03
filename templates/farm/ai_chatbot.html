@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}AgroTwin AI Assistant{% endblock %}
+{% block page_title %}{{ t.ai_assistant }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message-container { display: flex; gap: 20px; height: calc(100vh - 150px); }
+    
+    .chat-panel { flex: 1; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+    
+    .chat-header { padding: 20px; border-bottom: 1px solid var(--glass-border); display: flex; align-items: center; gap: 15px; background: rgba(0, 212, 255, 0.05); }
+    .chat-avatar { width: 45px; height: 45px; border-radius: 50%; background: var(--glass-bg); display: flex; justify-content: center; align-items: center; font-size: 1.5rem; border: 1px solid var(--accent-green); }
+    
+    .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+    
+    .msg-bubble { max-width: 80%; padding: 15px 20px; border-radius: 20px; font-size: 1rem; line-height: 1.5; position: relative; }
+    .msg-received { background: rgba(255,255,255,0.1); border-bottom-left-radius: 5px; align-self: flex-start; color: #fff; border: 1px solid rgba(255,255,255,0.1); }
+    .msg-sent { background: rgba(0, 212, 255, 0.2); border: 1px solid var(--accent-blue); border-bottom-right-radius: 5px; align-self: flex-end; color: #fff; }
+    
+    .chat-input-area { padding: 20px; border-top: 1px solid var(--glass-border); background: rgba(0,0,0,0.5); display: flex; gap: 15px; }
+    
+    .light-theme .chat-panel { background: rgba(255,255,255,0.5); }
+    .light-theme .chat-header { background: rgba(255,255,255,0.8); }
+    .light-theme .chat-input-area { background: rgba(255,255,255,0.8); }
+    .light-theme .msg-received { background: rgba(0,0,0,0.05); color: #333; }
+    .light-theme .msg-sent { background: rgba(0, 212, 255, 0.1); color: #333; }
+
+    /* Typing Animation */
+    .typing-indicator {
+        display: none;
+        align-items: center;
+        gap: 5px;
+        padding: 10px 15px;
+        background: rgba(255,255,255,0.1);
+        border-radius: 20px;
+        border-bottom-left-radius: 5px;
+        align-self: flex-start;
+        width: fit-content;
+    }
+    .dot {
+        width: 8px;
+        height: 8px;
+        background: var(--accent-green);
+        border-radius: 50%;
+        animation: typing 1.4s infinite ease-in-out both;
+    }
+    .dot:nth-child(1) { animation-delay: -0.32s; }
+    .dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes typing {
+        0%, 80%, 100% { transform: scale(0); }
+        40% { transform: scale(1); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="message-container animate__animated animate__fadeIn">
+    
+    <div class="chat-panel">
+        <div class="chat-header">
+            <div class="chat-avatar">🤖</div>
+            <div>
+                <div class="orbitron-heading" style="margin:0; font-size:1.2rem; text-align:left; color: var(--accent-green);">AgroTwin AI</div>
+                <div style="font-size:0.85rem; color:var(--text-muted);">{{ t.expert_agri_assistant }}</div>
+            </div>
+        </div>
+        
+        <div class="chat-messages" id="chatBox">
+            <div class="msg-bubble msg-received">
+                {{ t.ai_welcome_msg }}
+            </div>
+            
+            <!-- Typing Indicator -->
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            </div>
+        </div>
+        
+        <form class="chat-input-area" id="aiChatForm" onsubmit="handleAIChatSubmit(event)">
+            <input type="text" id="aiMessageInput" class="futuristic-input input-blue" placeholder="{{ t.ask_ai_placeholder }}" required autocomplete="off" style="flex:1;">
+            <button type="submit" class="futuristic-btn btn-green glow-on-hover" style="width:120px; padding: 10px;" id="sendBtn">{{ t.ask_ai_btn }}</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chatBox = document.getElementById('chatBox');
+    const aiMessageInput = document.getElementById('aiMessageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const typingIndicator = document.getElementById('typingIndicator');
+
+    function scrollToBottom() {
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function appendMessage(text, isSent) {
+        const div = document.createElement('div');
+        div.className = 'msg-bubble ' + (isSent ? 'msg-sent' : 'msg-received');
+        // Handle basic markdown/newlines
+        div.innerHTML = text.replace(/\n/g, '<br>'); 
+        
+        // Insert before typing indicator so indicator always stays at bottom
+        chatBox.insertBefore(div, typingIndicator);
+        scrollToBottom();
+    }
+
+    async function handleAIChatSubmit(e) {
+        e.preventDefault();
+        
+        const message = aiMessageInput.value.trim();
+        if (!message) return;
+
+        // Display User Message
+        appendMessage(message, true);
+        
+        // Reset input & UI
+        aiMessageInput.value = '';
+        aiMessageInput.disabled = true;
+        sendBtn.disabled = true;
+        sendBtn.innerText = '{{ t.wait_btn }}';
+        
+        // Show Typing Indicator
+        typingIndicator.style.display = 'flex';
+        scrollToBottom();
+
+        try {
+            const response = await fetch('/api/ai-chat/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ message: message })
+            });
+
+            if (!response.ok) throw new Error("Network error");
+            const data = await response.json();
+            
+            // Hide typing and show response
+            typingIndicator.style.display = 'none';
+            appendMessage(data.reply || "I am currently disconnected from the grid.", false);
+        } catch (error) {
+            console.error("AI Chat Error:", error);
+            typingIndicator.style.display = 'none';
+            appendMessage("I'm sorry, I'm experiencing interference right now. Please try again.", false);
+        } finally {
+            aiMessageInput.disabled = false;
+            sendBtn.disabled = false;
+            sendBtn.innerText = '{{ t.ask_ai_btn }}';
+            aiMessageInput.focus();
+        }
+    }
+</script>
+{% endblock %}

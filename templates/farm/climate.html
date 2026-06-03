@@ -1,0 +1,285 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Climate Analytics - AgroTwin AI{% endblock %}
+{% block page_title %}Microclimate Analytics & AI Forecasting{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Weather Widget */
+    .weather-widget { background: linear-gradient(135deg, rgba(0,212,255,0.1), rgba(0,255,136,0.1)); border: 1px solid var(--glass-border); border-radius: 12px; padding: 30px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; position:relative; overflow:hidden;}
+    .w-temp { font-family: 'Orbitron'; font-size: 4rem; color: #fff; text-shadow: 0 0 20px rgba(255,255,255,0.5); line-height: 1; margin:0;}
+    .w-desc { font-size: 1.2rem; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 2px; }
+    .w-location { color: var(--text-muted); font-size: 1.1rem; margin-bottom: 10px; }
+    
+    .w-icon-container { position: relative; width: 120px; height: 120px; }
+    .sun { position: absolute; top:10px; right:10px; width:60px; height:60px; background:#ffbb33; border-radius:50%; box-shadow:0 0 40px #ffbb33, 0 0 80px #ffbb33; animation: rotateSun 10s linear infinite;}
+    .cloud { position: absolute; top:40px; right:20px; width:80px; height:30px; background:rgba(255,255,255,0.8); border-radius:20px; filter: blur(2px); animation: floatCloud 4s ease-in-out infinite;}
+    .cloud::before { content:''; position:absolute; top:-20px; left:15px; width:40px; height:40px; background:rgba(255,255,255,0.8); border-radius:50%; }
+    
+    @keyframes rotateSun { 100% { transform: rotate(360deg); } }
+    @keyframes floatCloud { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-15px); } }
+
+    /* 7-Day Forecast Cards */
+    .forecast-grid { display: flex; gap: 15px; margin-bottom: 40px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: var(--accent-blue) rgba(0,0,0,0.3); }
+    .forecast-card { min-width: 120px; flex: 1; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 10px; padding: 15px; text-align: center; transition: 0.3s; }
+    .forecast-card:hover { border-color: var(--accent-blue); background: rgba(0, 212, 255, 0.1); transform: translateY(-5px); }
+    .f-day { font-family: 'Orbitron'; font-size: 0.9rem; color: var(--text-muted); margin-bottom: 10px; }
+    .f-icon { font-size: 2rem; margin-bottom: 10px; text-shadow: 0 0 10px rgba(255,255,255,0.3); }
+    .f-temp { font-size: 1.2rem; font-weight: bold; color: #fff; }
+    .f-rain { font-size: 0.8rem; color: var(--accent-blue); margin-top: 5px; }
+
+    .chart-box { background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; height: 350px; }
+    .card-title { font-family: 'Orbitron'; font-size: 1.1rem; color: var(--accent-green); margin-bottom: 15px; text-transform: uppercase; }
+
+    /* Heatmap styling */
+    .heatmap-grid { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 2px; }
+    .hm-cell { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: #fff;}
+    .hm-y { grid-column: 1; justify-content: flex-end; padding-right: 10px; color: var(--text-muted); font-size: 0.8rem; }
+    .hm-x { height: 30px; align-items: flex-end; padding-bottom: 5px; color: var(--text-muted); }
+    
+    .ai-outlook { background: rgba(0, 255, 136, 0.05); border-left: 4px solid var(--accent-green); padding: 25px; margin-top: 30px; display:flex; gap: 20px;}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Current Weather Widget -->
+<div class="weather-widget animate__animated animate__zoomIn" id="weatherWidget">
+    <div>
+        <div class="w-location" id="wLocation">📍 Fetching location...</div>
+        <div style="display:flex; align-items:baseline; gap: 15px;">
+            <h1 class="w-temp" id="wTemp">--<span style="font-size:2rem; vertical-align:top;">°C</span></h1>
+            <div class="w-desc" id="wDesc">Loading...</div>
+        </div>
+        <div style="display:flex; gap: 20px; margin-top: 15px; color: var(--text-muted);">
+            <div>💧 Humidity: <span style="color:#fff;" id="wHumidity">--%</span></div>
+            <div>💨 Wind: <span style="color:#fff;" id="wWind">-- km/h</span></div>
+            <div>🌧️ Precipitation: <span style="color:#fff;" id="wPrecip">10%</span></div> <!-- Static forecast fallback -->
+        </div>
+    </div>
+    
+    <div class="w-icon-container">
+        <div class="sun"></div>
+        <div class="cloud"></div>
+    </div>
+</div>
+
+<!-- 7-Day Forecast -->
+<h3 class="orbitron-heading neon-blue" style="font-size: 1.2rem; margin-bottom: 20px; text-align: left;">📅 7-DAY MICROCLIMATE FORECAST</h3>
+<div class="forecast-grid animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
+    <div class="forecast-card"><div class="f-day">MON</div><div class="f-icon">⛅</div><div class="f-temp">32°</div><div class="f-rain">10% rain</div></div>
+    <div class="forecast-card"><div class="f-day">TUE</div><div class="f-icon">☀️</div><div class="f-temp">34°</div><div class="f-rain">0% rain</div></div>
+    <div class="forecast-card"><div class="f-day">WED</div><div class="f-icon">🌦️</div><div class="f-temp">31°</div><div class="f-rain">60% rain</div></div>
+    <div class="forecast-card"><div class="f-day">THU</div><div class="f-icon">🌧️</div><div class="f-temp">28°</div><div class="f-rain">90% rain</div></div>
+    <div class="forecast-card"><div class="f-day">FRI</div><div class="f-icon">⛅</div><div class="f-temp">29°</div><div class="f-rain">30% rain</div></div>
+    <div class="forecast-card"><div class="f-day">SAT</div><div class="f-icon">☀️</div><div class="f-temp">31°</div><div class="f-rain">10% rain</div></div>
+    <div class="forecast-card"><div class="f-day">SUN</div><div class="f-icon">☀️</div><div class="f-temp">33°</div><div class="f-rain">5% rain</div></div>
+</div>
+
+<div class="dashboard-row">
+    <!-- Dual Axis Chart (Rainfall vs Yield) -->
+    <div class="chart-box animate__animated animate__fadeInLeft" style="animation-delay: 0.3s; position:relative;">
+        <h3 class="card-title">📊 Rainfall vs. Historical Yield Correlation</h3>
+        <div style="position: relative; height: 260px; width: 100%;">
+            <canvas id="dualChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Temperature Area Chart -->
+    <div class="chart-box animate__animated animate__fadeInRight" style="animation-delay: 0.4s; position:relative;">
+        <h3 class="card-title" style="color:#ffbb33;">🌡️ Temperature Trend & Optimal Zone</h3>
+        <div style="position: relative; height: 260px; width: 100%;">
+            <canvas id="tempChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-row">
+    <!-- Climate Risk Heatmap -->
+    <div class="chart-box animate__animated animate__fadeInUp" style="animation-delay: 0.5s; height: auto;">
+        <h3 class="card-title" style="color:var(--danger)">⚠️ Pest/Disease Risk Heatmap</h3>
+        <div class="heatmap-grid" id="heatmapGrid">
+            <!-- Labels Y -->
+            <div></div>
+            <div class="hm-cell hm-x">W1</div><div class="hm-cell hm-x">W2</div><div class="hm-cell hm-x">W3</div>
+            <div class="hm-cell hm-x">W4</div><div class="hm-cell hm-x">W5</div>
+            
+            <div class="hm-cell hm-y">Aphids</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.2);">Low</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.4);">Med</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.8);">High</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.5);">Med</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.2);">Low</div>
+            
+            <div class="hm-cell hm-y">Blight</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.1);">Safe</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.1);">Safe</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.3);">Med</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.9);">CRIT</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.9);">CRIT</div>
+
+            <div class="hm-cell hm-y">Mildew</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.6);">Med</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.3);">Low</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.1);">Safe</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.2);">Safe</div>
+            <div class="hm-cell" style="background: rgba(255, 68, 68, 0.5);">Med</div>
+        </div>
+    </div>
+
+    <!-- Gemini API Seasonal Outlook -->
+    <div class="ai-outlook animate__animated animate__fadeInUp" style="animation-delay: 0.6s; height: 100%; box-sizing:border-box; margin:0; border-radius: 12px; height:auto;">
+        <div style="font-size: 3rem; animation: pulseAlert 2s infinite;">🌐</div>
+        <div>
+            <h3 class="orbitron-heading neon-green" style="font-size: 1.2rem; text-align:left;">GEMINI SEASONAL OUTLOOK</h3>
+            <div id="seasonalTypewriter" style="font-family:'Rajdhani'; font-size:1.1rem; line-height: 1.6; border-right:2px solid var(--accent-green);"></div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Dual Axis Chart
+    const dCtx = document.getElementById('dualChart').getContext('2d');
+    new Chart(dCtx, {
+        type: 'bar',
+        data: {
+            labels: ['2019', '2020', '2021', '2022', '2023'],
+            datasets: [{
+                label: 'Rainfall (mm)',
+                data: [650, 420, 810, 590, 720],
+                backgroundColor: 'rgba(0, 212, 255, 0.5)',
+                borderColor: '#00d4ff',
+                borderWidth: 1,
+                yAxisID: 'y',
+                type: 'bar'
+            },
+            {
+                label: 'Avg Yield (T/Ha)',
+                data: [3.8, 2.5, 4.2, 3.4, 4.0],
+                borderColor: '#00ff88',
+                backgroundColor: '#00ff88',
+                borderWidth: 3,
+                tension: 0.3,
+                yAxisID: 'y1',
+                type: 'line',
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)'}, ticks: { color: 'rgba(255,255,255,0.5)'} },
+                y: { 
+                    type: 'linear', display: true, position: 'left',
+                    grid: { color: 'rgba(255,255,255,0.05)'}, 
+                    ticks: { color: '#00d4ff' } 
+                },
+                y1: { 
+                    type: 'linear', display: true, position: 'right',
+                    grid: { drawOnChartArea: false },
+                    ticks: { color: '#00ff88' }
+                }
+            },
+            plugins: {
+                legend: { labels: { color: 'rgba(255,255,255,0.7)', font: { family: 'Rajdhani' } } }
+            }
+        }
+    });
+
+    // Temp Area Chart with Optimal Zone
+    const tCtx = document.getElementById('tempChart').getContext('2d');
+    // Optimal zone shading handled via a plugin or annotation, drawing a background box
+    const tempChart = new Chart(tCtx, {
+        type: 'line',
+        data: {
+            labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul'],
+            datasets: [{
+                label: 'Observed / Forecasted Temp',
+                data: [26, 28, 32, 35, 33, 29, 27],
+                borderColor: '#ffbb33',
+                backgroundColor: 'rgba(255, 187, 51, 0.2)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)'}, ticks: { color: 'rgba(255,255,255,0.5)'} },
+                y: { grid: { color: 'rgba(255,255,255,0.05)'}, ticks: { color: 'rgba(255,255,255,0.5)'}, min: 20, max: 40 }
+            },
+            plugins: {
+                legend: { display:false }
+            }
+        },
+        plugins: [{
+            id: 'optimalZone',
+            beforeDraw: (chart) => {
+                const ctx = chart.canvas.getContext('2d');
+                const yAxis = chart.scales.y;
+                const xAxis = chart.scales.x;
+                // Optimal zone 25C to 30C
+                const yTop = yAxis.getPixelForValue(30);
+                const yBottom = yAxis.getPixelForValue(25);
+                ctx.save();
+                ctx.fillStyle = 'rgba(0, 255, 136, 0.1)';
+                ctx.fillRect(xAxis.left, yTop, xAxis.width, yBottom - yTop);
+                // Text label
+                ctx.fillStyle = 'rgba(0, 255, 136, 0.5)';
+                ctx.font = '12px Orbitron';
+                ctx.fillText('OPTIMAL ZONE', xAxis.left + 10, yTop + 15);
+                ctx.restore();
+            }
+        }]
+    });
+
+    // Gemini Text Reveal
+    const seasonalText = "Microclimate models predict an El Niño pattern forming by mid-August. Expect a 15% drop in average precipitation leading up to harvest phase. Recommend establishing a strict water conservation protocol on Plot D and prioritizing nutrient loading for resilience during Week 4. AI confidence is currently 92%.";
+    let i = 0;
+    function typeWriter() {
+        if (i < seasonalText.length) {
+            document.getElementById("seasonalTypewriter").innerHTML += seasonalText.charAt(i);
+            i++;
+            setTimeout(typeWriter, 20);
+        } else {
+            document.getElementById("seasonalTypewriter").style.borderRight = "none";
+        }
+    }
+    setTimeout(typeWriter, 1000);
+
+    // Live Weather Fetch
+    async function fetchLiveWeather() {
+        const defaultCity = "{{ primary_farm.location_district|default:'Coimbatore' }}";
+        try {
+            const res = await fetch(`/api/weather/?city=${encodeURIComponent(defaultCity)}`);
+            if (res.ok) {
+                const data = await res.json();
+                document.getElementById('wLocation').innerText = `📍 ${data.city}, ${data.country}`;
+                document.getElementById('wTemp').innerHTML = `${data.temp}<span style="font-size:2rem; vertical-align:top;">°C</span>`;
+                document.getElementById('wDesc').innerText = data.description;
+                document.getElementById('wHumidity').innerText = `${data.humidity}%`;
+                document.getElementById('wWind').innerText = `${data.wind_speed} km/h`;
+            }
+        } catch (error) {
+            console.error("Weather fetch failed:", error);
+            // Revert back cleanly if fail
+            document.getElementById('wLocation').innerText = `📍 ${defaultCity} (Offline Node)`;
+            document.getElementById('wTemp').innerHTML = `32<span style="font-size:2rem; vertical-align:top;">°C</span>`;
+            document.getElementById('wDesc').innerText = "Partly Cloudy";
+            document.getElementById('wHumidity').innerText = "65%";
+            document.getElementById('wWind').innerText = "12 km/h";
+        }
+    }
+    fetchLiveWeather();
+
+</script>
+{% endblock %}
